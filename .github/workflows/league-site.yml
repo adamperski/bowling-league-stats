@@ -8,13 +8,12 @@ name: League site
 #     on demand, any time.
 
 on:
-  # PAUSED while personal data is being cleaned out of this repo - uncomment to resume.
-  # schedule:
-  #   # GitHub cron is UTC and has no daylight-saving. These two lines both mean
-  #   # "Tuesday 10:30 PM in Colorado" - one for MDT (summer/fall), one for MST
-  #   # (winter). The run that finds no new scores just commits nothing.
-  #   - cron: '30 4 * * 3'   # Wed 04:30 UTC = Tue 22:30 MDT
-  #   - cron: '30 5 * * 3'   # Wed 05:30 UTC = Tue 22:30 MST
+  schedule:
+    # GitHub cron is UTC and has no daylight-saving. These two lines both mean
+    # "Tuesday 10:30 PM in Colorado" - one for MDT (summer/fall), one for MST
+    # (winter). The run that finds no new scores just commits nothing.
+    - cron: '30 4 * * 3'   # Wed 04:30 UTC = Tue 22:30 MDT
+    - cron: '30 5 * * 3'   # Wed 05:30 UTC = Tue 22:30 MST
   workflow_dispatch: {}     # manual "Run workflow" button
   push:
     branches: [main]
