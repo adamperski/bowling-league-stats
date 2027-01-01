@@ -13,13 +13,13 @@
   /* dark palette: follows the OS unless a viewer (e.g. the Claude artifact frame) sets data-theme explicitly */
   @media (prefers-color-scheme:dark){
     :root:not([data-theme="light"]){
-      --bg:#0d1117; --panel:#161b22; --ink:#e6edf3; --muted:#8b949e; --line:#2a3038;
+      --bg:#0d1117; --panel:#161b22; --ink:#e6edf3; --muted:#a6b0bc; --line:#2a3038;
       --accent:#4f9dff; --accent-soft:#16324f; --good:#3fb950; --bad:#f85149; --bar:#2f3b4d;
       --shadow:0 1px 3px rgba(0,0,0,.4); color-scheme:dark;
     }
   }
   :root[data-theme="dark"]{
-    --bg:#0d1117; --panel:#161b22; --ink:#e6edf3; --muted:#8b949e; --line:#2a3038;
+    --bg:#0d1117; --panel:#161b22; --ink:#e6edf3; --muted:#a6b0bc; --line:#2a3038;
     --accent:#4f9dff; --accent-soft:#16324f; --good:#3fb950; --bad:#f85149; --bar:#2f3b4d;
     --shadow:0 1px 3px rgba(0,0,0,.4); color-scheme:dark;
   }
@@ -144,7 +144,36 @@
   .tblwrap{overflow-x:auto;margin:6px 0}
   details.ask-tool{margin:6px 0;font-size:12px;color:var(--muted)}
   details.ask-tool summary{cursor:pointer}
-  .gapnote{padding:0 14px 8px;font-size:12px}
+  .gapnote{padding:0 14px 8px;font-size:13px}
+  /* plain-English intro + "what the columns mean" list */
+  .explain{padding:2px 14px 10px;font-size:14px;line-height:1.55;max-width:80ch}
+  .explain p{margin:0 0 6px}
+  .explain summary{cursor:pointer;color:var(--accent);font-weight:600}
+  .explain dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:8px 0 0;padding:10px 12px;
+    background:var(--bg);border:1px solid var(--line);border-radius:8px}
+  .explain dt{font-weight:700}
+  .explain dd{margin:0}
+  .cap{padding:2px 14px 8px;font-size:13px;line-height:1.5;color:var(--muted)}
+  .cardnote{font-size:13px;color:var(--muted);margin-top:6px}
+  /* labelled stat boxes (used instead of run-on summary lines) */
+  .sum-title{padding:10px 14px 2px;font-weight:800;font-size:16px}
+  .facts{display:flex;flex-wrap:wrap;gap:8px;padding:6px 14px 10px}
+  .fact{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 12px;min-width:104px}
+  .fact .k,.fact .n{font-size:12px;color:var(--muted)}
+  .fact .v{font-size:19px;font-weight:800;line-height:1.35;font-variant-numeric:tabular-nums}
+  /* per-matchup scoreboard */
+  .scorebox{overflow-x:auto;padding:0 10px 8px}
+  .scorebox table{font-size:13px}
+  .scorebox th,.scorebox td{padding:3px 8px}
+  .scorebox th{position:static;cursor:default;font-size:11px;background:none}
+  .scorebox td:first-child{max-width:200px;overflow:hidden;text-overflow:ellipsis}
+  .scorebox table.sb-tall{display:none}
+  .scorebox .sb-tall th{white-space:normal;vertical-align:bottom}
+  /* ranked tables: keep the name next to its rank number */
+  th.num:first-child + th, td.num:first-child + td{text-align:left}
+  .scorebox tbody tr:hover{background:none}
+  @media (max-width:640px){ .explain dl{grid-template-columns:1fr;gap:0} .explain dd{margin-bottom:8px}
+    .scorebox table.sb-wide{display:none} .scorebox table.sb-tall{display:table} }
   details.cl{border-top:1px solid var(--line);padding:6px 14px;font-size:13px}
   details.cl summary{cursor:pointer;font-weight:600}
   details.cl .cl-line{padding:2px 0 0 14px;font-size:12px}
@@ -183,6 +212,22 @@
   // PowerShell's ConvertTo-Json turns a 1-element array into an object and an
   // empty array into "" / null — coerce everything we iterate back to an array.
   const A = x => Array.isArray(x) ? x : (x==null||x==='') ? [] : [x];
+
+  // A short plain-English intro, plus an optional tap-to-open list of [term, meaning].
+  function explain(lead, terms, label){
+    const d = el('div',{class:'explain'}, el('p',{}, lead));
+    if(terms && terms.length){
+      const dl = el('dl');
+      terms.forEach(([t,m])=> dl.append(el('dt',{},t), el('dd',{},m)));
+      d.append(el('details',{}, el('summary',{}, label||'What the columns mean'), dl));
+    }
+    return d;
+  }
+  // Labelled stat boxes: items are [label, value, optional small note].
+  function facts(items){
+    return el('div',{class:'facts'}, items.filter(Boolean).map(([k,val,n])=>
+      el('div',{class:'fact'}, el('div',{class:'k'}, k), el('div',{class:'v'}, val), n? el('div',{class:'n'}, n) : null)));
+  }
 
   const SEASONS = A(CUR.seasons);   // archived past seasons, newest first
 
@@ -425,8 +470,8 @@
         return d;
       }}));
       if(D.bowlers.some(b=>b.indPoints===0 && b.compIndPoints>0))
-        host.append(el('div',{class:'muted',style:'padding:6px 12px;font-size:12px'},
-          '* computed estimate — LeaguePals only publishes official individual points for its top 40, so everyone below that shows my own calculation; it only counts weeks where the lineup pairing was confirmed (no sub/blind, or manually verified in data\\lineups\\), and excludes points won as a blind.'));
+        host.append(el('div',{class:'cap'},
+          '* Estimated. LeaguePals only publishes official individual points for its top 40 bowlers, so the rest are worked out here. Weeks with an unconfirmed lineup, and points won as a blind, are not counted.'));
     }
     draw('');
     search.oninput = ()=>draw(search.value.trim().toLowerCase());
@@ -481,10 +526,11 @@
     // --- league by pair ---
     const p1 = el('div',{class:'panel'});
     p1.append(el('h2',{},'League by Lane Pair'));
-    p1.append(el('div',{class:'muted',style:'padding:0 14px 8px;font-size:12px'},
-      `Scratch scores across ${LN.weeksWithLanes} week${LN.weeksWithLanes===1?'':'s'} of lane data. Only real recorded games count `
-      + '(blinds, missed-game fills and subs with no data are left out). “vs own avg” is each game minus that bowler’s season average, '
-      + 'which factors out who happened to bowl where — positive means the pair scores high. Lane pairs come from LeaguePals’ weekly score sheets.'));
+    p1.append(explain(
+      `Which lane pairs score high and which score low, from ${LN.weeksWithLanes} week${LN.weeksWithLanes===1?'':'s'} of score sheets. Only games actually bowled count.`,
+      [['Pair','The two lanes a matchup is bowled on.'],
+       ['Wks / Gm','How many weeks and games are on record for that pair.'],
+       ['vs own avg','The one to watch. Each game is compared with that bowler’s own season average, so it doesn’t matter who happened to bowl there. Above zero means the pair scores high.']]));
     p1.append(table(cols, pairs, {sort:'vsAvg', rank:true}));
     v.append(p1);
 
@@ -504,9 +550,12 @@
       const b = byBowler[sel2.value]; if(!b) return;
       const bw = D.bowlers.find(x=>x.id===b.id) || {};
       const used = b.rows.slice().filter(r=>r.games>=3).sort((x,y)=>y.vsAvg-x.vsAvg);
-      h2.append(el('div',{class:'summary'}, b.name,
-        el('br'), el('span',{class:'muted'}, `season avg ${bw.seasonAvg!=null?(+bw.seasonAvg).toFixed(1):'—'}  ·  ${b.rows.reduce((s,r)=>s+r.games,0)} real games on ${b.rows.length} pair${b.rows.length===1?'':'s'}`
-          + (used.length>1 ? `  ·  best ${used[0].pair} (${signed(used[0].vsAvg)}), toughest ${used[used.length-1].pair} (${signed(used[used.length-1].vsAvg)})` : ''))));
+      const hi = used[0], lo = used[used.length-1];
+      h2.append(el('div',{class:'sum-title'}, b.name), facts([
+        ['Season average', bw.seasonAvg!=null?(+bw.seasonAvg).toFixed(1):'—'],
+        ['Games on record', b.rows.reduce((s,r)=>s+r.games,0), `on ${b.rows.length} lane pair${b.rows.length===1?'':'s'}`],
+        used.length>1 ? ['Best lanes', hi.pair, `${signed(hi.vsAvg)} pins a game vs average`] : null,
+        used.length>1 ? ['Toughest lanes', lo.pair, `${signed(lo.vsAvg)} pins a game vs average`] : null]));
       h2.append(table(cols, b.rows, {sort:'n', dir:1, expand:r=>{
         const d = el('div',{class:'weeks'});
         A(r.log).forEach(w=> d.append(el('div',{class:'wk'},
@@ -587,9 +636,8 @@
     });
     const p1 = el('div',{class:'panel'});
     p1.append(el('h2',{},'Season by Season'));
-    p1.append(el('div',{class:'muted',style:'padding:0 14px 8px;font-size:12px'},
-      'Top team = most points won. Click a row to open that season: every tab except Trends works for past seasons (Trends needs the live weekly analysis). '
-      +'League avg = scratch pins per game.'));
+    p1.append(explain('Click a season to open it. Every tab except Trends works for past seasons.',
+      [['Top team','The team that won the most points.'], ['League avg','The average game across the whole league, without handicap.']]));
     p1.append(table([
       {k:'order',label:'Season',def:1,fmt:(x,r)=>r.label},
       {k:'weeks',label:'Wks',cls:'num'},
@@ -618,8 +666,7 @@
     g.append(lbCard('Individual Points in a Season', top('indPoints',15)));
     const p2 = el('div',{class:'panel'});
     p2.append(el('h2',{},'All-Time Bests'));
-    p2.append(el('div',{class:'muted',style:'padding:0 14px 8px;font-size:12px'},
-      'Across all seasons loaded, including the one in progress. The tag after each team is the season (“now” = current). Individual points are LeaguePals’ official figure, so the current season is blank until it posts them.'));
+    p2.append(explain('The best marks from every season, including this one. The tag after each team name is the season (“now” means this season). Individual points for this season stay blank until LeaguePals posts them.'));
     p2.append(g);
     v.append(p2);
 
@@ -641,9 +688,9 @@
       const rs = p.rows.map(x=>({ order:x.s.order, label:x.s.label+(x.s.inProgress?' (in progress)':''), team:x.b.team,
         seasonAvg:x.b.seasonAvg, bookAvg:x.b.bookAvg, games:x.b.gamesBowled, highGame:x.b.highGame, highSeries:x.b.highSeries, pts:x.b.indPoints }));
       const gms = p.rows.reduce((t,x)=>t+(x.b.gamesBowled||0),0), pins = p.rows.reduce((t,x)=>t+(x.b.totalPins||0),0);
-      host.append(el('div',{class:'summary'}, p.name, el('br'),
-        el('span',{class:'muted'}, `${p.rows.length} season${p.rows.length>1?'s':''}  ·  ${num(gms)} games  ·  career average ${gms?(pins/gms).toFixed(1):'—'}`
-          + `  ·  high game ${Math.max(...rs.map(r=>r.highGame||0))}  ·  high series ${Math.max(...rs.map(r=>r.highSeries||0))}`)));
+      host.append(el('div',{class:'sum-title'}, p.name), facts([
+        ['Seasons', p.rows.length], ['Games', num(gms)], ['Career average', gms?(pins/gms).toFixed(1):'—'],
+        ['High game', Math.max(...rs.map(r=>r.highGame||0))], ['High series', Math.max(...rs.map(r=>r.highSeries||0))]]));
       const chrono = rs.slice().sort((a,b)=>b.order-a.order);   // oldest -> newest for the chart
       host.append(multiLine(chrono.map(r=>r.label.replace(/^.*?(\d{4})-(\d{4}).*$/,'$1-$2').replace(/ \(in progress\)/,'*')),
         [{name:'Season average', values:chrono.map(r=>r.seasonAvg)}, {name:'End-of-season book avg', values:chrono.map(r=>r.bookAvg), dash:'4 3'}],
@@ -660,8 +707,8 @@
       ], rs, {sort:'order', dir:1}));
     };
     sel.onchange = draw; draw();
-    p3.append(el('div',{class:'muted',style:'padding:6px 14px;font-size:12px'},
-      'Avg = scratch pins per game in that season (from the games themselves); End avg = the book average LeaguePals carried at season end.'));
+    p3.append(el('div',{class:'cap'},
+      'Avg = the average of every game bowled that season. End avg = the average LeaguePals listed when the season ended.'));
     v.append(p3);
 
     // --- one team across seasons (matched by team name: ids change every season) ---
@@ -680,8 +727,8 @@
         return t ? { s, t, order:s.order } : null; }).filter(Boolean);
       if(!rows.length) return;
       const lab = r => r.s.inProgress ? 'now*' : r.s.short;
-      host4.append(el('div',{class:'summary'}, sel4.value, el('br'), el('span',{class:'muted'},
-        `${rows.length} season${rows.length>1?'s':''} on record  ·  best finish #${Math.min(...rows.map(r=>r.t.rank))}`)));
+      host4.append(el('div',{class:'sum-title'}, sel4.value), facts([
+        ['Seasons on record', rows.length], ['Best finish', '#'+Math.min(...rows.map(r=>r.t.rank))]]));
       host4.append(el('h3',{style:'margin:8px 12px 0;font-size:13px'},'Finish (1 = first)'));
       host4.append(multiLine(rows.map(lab), [{name:'Final rank', values:rows.map(r=>r.t.rank)}], {invert:true, fmt:x=>Math.round(x)}));
       host4.append(el('h3',{style:'margin:8px 12px 0;font-size:13px'},'Points % and team average'));
@@ -702,7 +749,7 @@
     // --- biggest movers from one season to the next ---
     const p5 = el('div',{class:'panel'});
     p5.append(el('h2',{},'Biggest Movers Year-over-Year'));
-    p5.append(el('div',{class:'muted gapnote'},'Bowlers need enough games in both seasons (30; 18 when the newer one is still in progress). Teams are matched by name.'));
+    p5.append(explain('Who improved and who slipped from one season to the next. A bowler needs at least 30 games in both seasons (18 if the newer season is still going). Teams are matched by name.'));
     const steps = all.slice(0,-1).map((s,i)=>({ to:s, from:all[i+1], value:String(i), label:all[i+1].label.replace('Pioneer I ','')+'  →  '+s.label.replace('Pioneer I ','')+(s.inProgress?' (so far)':'') }));
     const sel5 = mkSelect(steps.map(s=>({label:s.label, value:s.value})));
     p5.append(el('div',{class:'toolbar'}, sel5));
@@ -743,6 +790,7 @@
     return s;
   }
 
+  const SCOREBOARD_HELP = 'Tap the team names to see it bowler by bowler. Game and Series scores include handicap; Scratch is the series without it. Green marks the higher number.';
   function matchCard(m, fav, showSeason){
     const c = el('div',{class:'matchcard'});
     const mkSide = (s,key)=>{
@@ -760,24 +808,28 @@
       showSeason && m._label ? el('b',{}, m._label.replace('Pioneer I ','')+'  ·  ') : '',
       el('b',{}, m.weekNum ? 'Week '+m.weekNum : m.date), m.isPos ? ' · position round' : '',
       (m.weekNum ? '  ·  '+m.date : ''), m.lane ? '  ·  Lanes '+m.lane : '');
-    // "x–y" with the higher (winning) side in green
-    const duo = (x,y,f)=>{ f=f||(n=>num(n)); return el('span',{}, el('span',{class:x>y?'gw':''}, f(x)), '–', el('span',{class:y>x?'gw':''}, f(y))); };
-    const dot = '   ·   ';
-    const meta = el('div',{class:'mc-meta muted'},
-      'scratch series ', duo(m.a.ser,m.b.ser), dot, 'hcp series ', duo(m.a.serH,m.b.serH),
-      dot, 'team pts ', duo(m.a.teamPts,m.b.teamPts), dot, 'indiv pts ', duo(m.a.indPts,m.b.indPts),
-      (m.estimated?dot+'estimated (short lineup / missing games)':''),
-      (m.counts?'':dot+'practice week'));
-    const gA = A(m.a.gameH), gB = A(m.b.gameH);
-    const tg = gA.length===3 && gB.length===3 ? el('div',{class:'mc-meta muted'}, 'team games (hcp) ',
-      ...[0,1,2].flatMap(i=>[i?dot:'', duo(gA[i],gB[i])])) : null;
+    // a small scoreboard, one row per team, with the higher (winning) number in green
+    const gA = A(m.a.gameH), gB = A(m.b.gameH), games = gA.length===3 && gB.length===3;
+    const vals = (s,g)=> (games?g:[]).concat([s.serH, s.ser, s.teamPts, s.indPts]);
+    const va = vals(m.a,gA), vb = vals(m.b,gB);
+    const line = (name, mine, theirs)=> el('tr',{}, el('td',{}, name),
+      mine.map((x,i)=> el('td',{class:'num'+(x>theirs[i]?' gw':'')}, num(x))));
+    // phones get the same numbers turned on their side (one column per team), so nothing is cut off
+    const labels = (games?['Game 1','Game 2','Game 3']:[]).concat(['Series','Scratch','Team pts','Bowler pts']);
+    const tall = el('table',{class:'sb-tall'},
+      el('thead',{}, el('tr',{}, el('th',{},''), el('th',{class:'num'}, m.a.team), el('th',{class:'num'}, m.b.team))),
+      el('tbody',{}, labels.map((h,i)=> el('tr',{}, el('td',{}, h),
+        el('td',{class:'num'+(va[i]>vb[i]?' gw':'')}, num(va[i])), el('td',{class:'num'+(vb[i]>va[i]?' gw':'')}, num(vb[i]))))));
+    const meta = el('div',{class:'scorebox'}, tall, el('table',{class:'sb-wide'},
+      el('thead',{}, el('tr',{}, ['', ...labels].map(h=> el('th',{}, h)))),
+      el('tbody',{}, line(m.a.team, va, vb), line(m.b.team, vb, va))));
+    const notes = [m.estimated ? 'Estimated: a lineup was short or games were missing.' : '', m.counts ? '' : 'Practice week.'].filter(Boolean).join(' ');
+    const tg = notes ? el('div',{class:'cap'}, notes) : null;
     const det = el('div',{class:'mc-pairs'}); det.hidden = true;
     if(!confirmed){
       det.append(el('div',{class:'mc-unconfirmed'},
-        '⚠ Individual pairing not confirmed this week — a sub or blind was involved and LeaguePals doesn’t publish real seating order, '
-        + 'so who-faced-who below is a best guess (an absence can shift other seats too, not just the empty one). '
-        + 'Team totals above are exact either way. To fix: check the real score sheet / recap sheet and edit the matching team in '
-        + 'data\\lineups\\'+m.date+'.json with the true lineup, then set "resolved": true.'));
+        '⚠ Who bowled against whom is a best guess this week, because a sub or blind was involved. Team totals are exact. '
+        + 'To fix it, correct the lineup in data\\lineups\\'+m.date+'.json and set "resolved": true.'));
     }
     const kindTag = k => k==='blind' ? el('span',{class:'ktag blind'},'blind')
                        : k==='sub' ? el('span',{class:'ktag sub'},'sub')
@@ -821,9 +873,7 @@
     if(reviews.length){
       const p0 = el('div',{class:'panel review'});
       p0.append(el('h2',{}, `Needs Review — ${reviews.length} lineup${reviews.length>1?'s':''}`));
-      p0.append(el('div',{class:'muted',style:'padding:2px 14px 8px;font-size:12px'},
-        'Subs, blinds and missed games below were auto-guessed. Edit the matching '
-        + 'data\\lineups\\<date>.json file, set that team’s "resolved": true, and re-run Build-Stats.ps1.'));
+      p0.append(explain('Some subs, blinds or missed games below were guessed. To correct one, edit the file named under its date, set that team’s "resolved": true, and rebuild.'));
       const byDate = {};
       reviews.forEach(r=>{ (byDate[r.date]=byDate[r.date]||[]).push(r); });
       Object.keys(byDate).sort().forEach(d=>{
@@ -856,7 +906,7 @@
         b.onclick = ()=>{ cur=w; [...bar.children].forEach(x=>x.classList.remove('active')); b.classList.add('active'); drawWk(); };
         bar.append(b);
       });
-      p1.append(bar, host); drawWk();
+      p1.append(explain(SCOREBOARD_HELP), bar, host); drawWk();
     }
     v.append(p1);
 
@@ -873,7 +923,7 @@
     if(teamNames.length>1) b2.selectedIndex = 1;
     if(fav && teamNames.includes(fav)){ a2.value = fav; if(b2.value===fav) b2.selectedIndex = (teamNames[0]===fav?1:0); }
     tb2.append(a2, el('span',{class:'muted'},'vs'), b2, sc2);
-    const h2 = el('div'); p2.append(tb2, h2);
+    const h2 = el('div'); p2.append(explain(SCOREBOARD_HELP), tb2, h2);
     const drawTeam = ()=>{
       h2.innerHTML='';
       const A1=a2.value, B1=b2.value, all = sc2.value==='all';
@@ -886,11 +936,13 @@
         aP+=x.total; bP+=y.total;
         const s = bySeason[m._label] = bySeason[m._label] || {w:0,l:0,t:0};
         if(x.total>y.total){ aW++; s.w++; } else if(y.total>x.total){ bW++; s.l++; } else { ti++; s.t++; } });
-      h2.append(el('div',{class:'summary'},
-        `${A1}  ${aW}–${bW}${ti?'–'+ti:''}  ${B1}`,
-        el('br'),
-        el('span',{class:'muted'}, `points ${num(aP)} – ${num(bP)} across ${ms.length} meeting${ms.length>1?'s':''}`
-          + (all && Object.keys(bySeason).length>1 ? '  ·  by season: '+Object.keys(bySeason).map(k=>`${shortSeason(k)} ${bySeason[k].w}–${bySeason[k].l}${bySeason[k].t?'–'+bySeason[k].t:''}`).join(', ') : ''))));
+      const tied = ti ? `, ${ti} tied` : '';
+      h2.append(el('div',{class:'sum-title'}, aW===bW ? `All square: ${aW}–${bW}${tied}`
+          : `${aW>bW?A1:B1} leads ${Math.max(aW,bW)}–${Math.min(aW,bW)}${tied}`),
+        facts([['Meetings', ms.length], [A1+' points', num(aP)], [B1+' points', num(bP)]].concat(
+          all && Object.keys(bySeason).length>1
+            ? Object.keys(bySeason).map(k=>[shortSeason(k), `${bySeason[k].w}–${bySeason[k].l}${bySeason[k].t?'–'+bySeason[k].t:''}`, A1+' wins–losses'])
+            : [])));
       ms.forEach(m=>h2.append(matchCard(m, A1, all)));
     };
     a2.onchange=drawTeam; b2.onchange=drawTeam; sc2.onchange=drawTeam; drawTeam();
@@ -903,9 +955,10 @@
     const allBl = PP.list.map(p=>({label:p.name+'  ('+p.team+')', value:p.key}));
     const p3 = el('div',{class:'panel'});
     p3.append(el('h2',{},'Bowler vs Bowler'));
-    p3.append(el('div',{class:'muted',style:'padding:0 14px 6px;font-size:12px'},
-      'Seat-by-seat matchups from the official score sheets. Pick a bowler and the second list shows only the bowlers they have actually faced. '
-      +'Bowlers are matched across seasons by name as well as id, so a team change doesn’t split someone in two. The team in brackets is the most recent one.'));
+    p3.append(explain('Pick a bowler. The second list shows only the people they have actually bowled against.',
+      [['Matchups','Bowlers face whoever is in the same lineup spot on the other team, taken from the official score sheets.'],
+       ['Team changes','A bowler who switched teams is still counted as one person. The team in brackets is their most recent.']],
+      'How this works'));
     const tb3 = el('div',{class:'toolbar'});
     const a3 = mkSelect(allBl), b3 = el('select'), sc3 = mkScope();
     let favP = CUR.meta.favoriteBowler ? PP.list.find(p=>p.name===CUR.meta.favoriteBowler) : null;
@@ -931,12 +984,12 @@
           if(!aIsA && !aIsB) return;
           if(m.pairingConfirmed===false){ unconfirmedHits++; return; }
           const flip = aIsB;
-          const gj = g => A(g).map(x=>x==null?'–':x).join(' ');
+          const gj = g => A(g).map(x=>x==null?'–':x).join(' · ');
           const X = flip?{g:pr.bGames,s:pr.bSer,h:pr.bHdcp,p:pr.bPts,k:pr.bKind}:{g:pr.aGames,s:pr.aSer,h:pr.aHdcp,p:pr.aPts,k:pr.aKind};
           const Y = flip?{g:pr.aGames,s:pr.aSer,h:pr.aHdcp,p:pr.aPts,k:pr.aKind}:{g:pr.bGames,s:pr.bSer,h:pr.bHdcp,p:pr.bPts,k:pr.bKind};
           rows.push({date:m.date, season:shortSeason(m._label), weekNum:m.weekNum, lane:m.lane, teams:m.a.team+' v '+m.b.team,
-            aLine:gj(X.g)+'  ('+X.s+' +'+X.h+')'+(X.k&&X.k!=='bowler'?' ['+X.k+']':''), aPts:X.p,
-            bLine:gj(Y.g)+'  ('+Y.s+' +'+Y.h+')'+(Y.k&&Y.k!=='bowler'?' ['+Y.k+']':''), bPts:Y.p});
+            aLine:gj(X.g)+'  =  '+X.s+'  (hdcp '+X.h+')'+(X.k&&X.k!=='bowler'?' ['+X.k+']':''), aPts:X.p,
+            bLine:gj(Y.g)+'  =  '+Y.s+'  (hdcp '+Y.h+')'+(Y.k&&Y.k!=='bowler'?' ['+Y.k+']':''), bPts:Y.p});
         });
       });
       const unsureNote = unconfirmedHits ? ` (${unconfirmedHits} more week${unconfirmedHits>1?'s':''} had a sub/blind that week — excluded, pairing unconfirmed)` : '';
@@ -944,10 +997,12 @@
         pa.name+' and '+pb.name+' haven’t had a confirmed matchup (by position) yet.'+unsureNote)); return; }
       let aP=0,bP=0,aW=0,bW=0; rows.forEach(r=>{aP+=r.aPts;bP+=r.bPts; if(r.aPts>r.bPts)aW++; else if(r.bPts>r.aPts)bW++;});
       const nSeasons = new Set(rows.map(r=>r.season)).size;
-      h3.append(el('div',{class:'summary'},
-        `${pa.name}  ${num(aP)} – ${num(bP)}  ${pb.name}`,
-        el('br'), el('span',{class:'muted'}, `${rows.length} head-to-head week${rows.length>1?'s':''}${all&&nSeasons>1?` across ${nSeasons} seasons`:''}  ·  weeks won ${aW}–${bW}${unsureNote}`)));
-      [pa,pb].forEach(p=> h3.append(el('div',{class:'muted',style:'padding:0 14px 2px;font-size:12px'}, p.name+': '+p.history)));
+      h3.append(el('div',{class:'sum-title'}, aP===bP ? `Even on points: ${num(aP)}–${num(bP)}`
+          : `${aP>bP?pa.name:pb.name} leads on points, ${num(Math.max(aP,bP))}–${num(Math.min(aP,bP))}`),
+        facts([['Weeks faced', rows.length, all&&nSeasons>1?`across ${nSeasons} seasons`:''],
+          [pa.name+' won', aW, 'weeks'], [pb.name+' won', bW, 'weeks']]));
+      if(unsureNote) h3.append(el('div',{class:'cap'}, unsureNote.trim().replace(/^\(|\)$/g,'')));
+      [pa,pb].forEach(p=> h3.append(el('div',{class:'cap'}, p.name+': '+p.history)));
       h3.append(table([
         {k:'date',label:'Week',fmt:(x,r)=> (all&&r.season?r.season+' · ':'')+(r.weekNum?'Wk '+r.weekNum+' · ':'')+x+(r.lane?'  (lanes '+r.lane+')':'')},
         {k:'aLine',label:pa.name},
@@ -1193,15 +1248,16 @@
   function viewAnalytics(v){
     const E = engine();
     if(!E.recs.length){ v.append(el('div',{class:'panel'}, el('div',{class:'muted',style:'padding:14px'},'No matchups reconstructed yet.'))); return; }
-    marginsPanel(v); pythPanel(v); luckPanel(v); ratesPanel(v); consistencyPanel(v); seasonsPanel(v);
+    marginsPanel(v); luckPanel(v); ratesPanel(v); consistencyPanel(v); seasonsPanel(v);
   }
 
   function marginsPanel(v){
     const E = engine();
     const p = el('div',{class:'panel'}); p.append(el('h2',{},'Biggest & Smallest Gaps'));
-    p.append(el('div',{class:'muted gapnote'},
-      'How far apart the two teams finished in a single team game or in the 3-game team series. Handicap is what the points are decided on; '
-      +'scratch is raw pins. Ties (a gap of 0) are counted but not listed under smallest.'));
+    p.append(explain('The biggest blowouts and the closest finishes, for single team games and for the 3-game series.',
+      [['Handicap','Scores with handicap added. This is what decides the points.'],
+       ['Scratch','Pins actually knocked down.'],
+       ['Ties','Counted, but not listed under “Smallest”.']], 'What the choices mean'));
     let basis = 'H', noBlind = true;
     const bar = el('div',{class:'toolbar'}); const host = el('div');
     const mk = (id,label)=>{ const b = el('button',{class:'wkbtn'+(basis===id?' active':'')}, label);
@@ -1243,60 +1299,41 @@
     draw(); v.append(p);
   }
 
-  function pythPanel(v){
-    const PL = pythLuck();
-    const p = el('div',{class:'panel'}); p.append(el('h2',{},'Pythagorean Record'));
-    p.append(el('div',{class:'muted gapnote'},
-      `Like baseball’s: pins scored vs pins allowed (handicap series, the numbers the points are decided on) → the record a team “should” have. `
-      +`Bowling pin totals are bunched far tighter than baseball runs, so instead of baseball’s ~1.83 the exponent is fit to this season’s league: ${PL.k}. `
-      +`Pythag % = PF^k / (PF^k + PA^k); expected points = Pythag % × points available. A positive “vs exp” / “vs Pythag” means the team collected more than its pins deserved.`));
-    p.append(table([
-      {k:'team',label:'Team'},
-      {k:'rec',label:'W-L-T',fmt:(_,r)=>`${r.W}-${r.L}-${r.T}`},
-      {k:'pf',label:'Pins for',cls:'num',fmt:num},
-      {k:'pa',label:'Pins against',cls:'num',fmt:num},
-      {k:'pyth',label:'Pythag %',cls:'num',fmt:x=>pc(x)},
-      {k:'pythW',label:'Pythag W',cls:'num',fmt:x=>f1(x)},
-      {k:'pythWDiff',label:'W vs Pythag',cls:'num',fmt:x=>tone(x,sg1(x))},
-      {k:'pythPts',label:'Exp pts',cls:'num',fmt:x=>f1(x)},
-      {k:'won',label:'Actual pts',cls:'num',fmt:num},
-      {k:'pythDiff',label:'Pts vs exp',cls:'num',fmt:x=>tone(x,sg1(x))},
-    ], PL.rows, {sort:'pythDiff', rank:true}));
-    v.append(p);
-  }
-
   function luckPanel(v){
     const PL = pythLuck();
     const p = el('div',{class:'panel'}); p.append(el('h2',{},'Luck Index'));
-    p.append(el('div',{class:'muted gapnote'},
-      'Expected points = what each week’s lineup would have earned, on average, against every other team’s lineup that week (an “all-play” replay: same seat vs same seat, '
-      +'handicap scores, ties split). Luck = actual points − expected: positive means the schedule/opponents’ off nights handed over points the bowling alone didn’t earn. '
-      +'“Opp form faced” is how the opponents bowled against this team compared with their own season average (negative = they had bad nights against you). '
-      +'Weak weeks are weeks the team’s scratch series was below its own average. Click a team for the week-by-week.'));
+    p.append(explain(
+      'Did a team win more or fewer points than its bowling deserved? Each week, its scores are replayed against every other team in the league. The average of those results is “Expected”, and Luck is the difference. Click a team to see it week by week.',
+      [['Points','Points actually won.'],
+       ['Expected','Points those scores would have won against an average opponent.'],
+       ['Luck','Points minus Expected. Green (+) means the schedule helped. Red (−) means it hurt.'],
+       ['Opponents’ night','How opponents bowled against this team compared with their usual. Negative (green) means they had off nights.'],
+       ['Off weeks','Weeks the team bowled below its own average.'],
+       ['Pts, off weeks','Average points won in those weeks.'],
+       ['Pts, good weeks','Average points won in all the other weeks.']]));
     p.append(table([
       {k:'team',label:'Team'},
-      {k:'won',label:'Pts',cls:'num',fmt:num},
-      {k:'exp',label:'Exp pts',cls:'num',fmt:x=>f1(x)},
+      {k:'won',label:'Points',cls:'num',fmt:num},
+      {k:'exp',label:'Expected',cls:'num',fmt:x=>f1(x)},
       {k:'luck',label:'Luck',cls:'num',fmt:x=>tone(x,sg1(x))},
-      {k:'pythDiff',label:'vs Pythag',cls:'num hide-sm',fmt:x=>tone(x,sg1(x))},
-      {k:'oppForm',label:'Opp form faced',cls:'num',fmt:x=>x==null?'—':tone(-x,sg1(x))},
-      {k:'weakN',label:'Weak wks',cls:'num'},
-      {k:'weakAvg',label:'Pts/wk weak',cls:'num',fmt:x=>f1(x)},
-      {k:'strongAvg',label:'Pts/wk strong',cls:'num',fmt:x=>f1(x)},
+      {k:'oppForm',label:'Opponents’ night',cls:'num',fmt:x=>x==null?'—':tone(-x,sg1(x))},
+      {k:'weakN',label:'Off weeks',cls:'num'},
+      {k:'weakAvg',label:'Pts, off weeks',cls:'num',fmt:x=>f1(x)},
+      {k:'strongAvg',label:'Pts, good weeks',cls:'num',fmt:x=>f1(x)},
     ], PL.rows, {sort:'luck', rank:true, expand:r=>{
       const d = el('div',{style:'padding:8px 12px'});
       d.append(table([
         {k:'date',label:'Week',def:1,fmt:(x,w)=> (w.weekNum?'Wk '+w.weekNum+' · ':'')+x.slice(5)},
         {k:'opp',label:'Opponent'},
-        {k:'form',label:'Own form',cls:'num',fmt:x=>tone(x,sg1(x))},
-        {k:'oForm',label:'Opp form',cls:'num',fmt:x=>tone(-x,sg1(x))},
-        {k:'won',label:'Pts',cls:'num',fmt:(x,w)=>el('span',{class:w.result==='W'?'pos':(w.result==='L'?'neg':'')}, num(x)+'–'+num(w.lost))},
-        {k:'exp',label:'Exp',cls:'num',fmt:x=>f1(x)},
-        {k:'delta',label:'+/-',cls:'num',fmt:x=>tone(x,sg1(x))},
+        {k:'form',label:'Team vs usual',cls:'num',fmt:x=>tone(x,sg1(x))},
+        {k:'oForm',label:'Opp vs usual',cls:'num',fmt:x=>tone(-x,sg1(x))},
+        {k:'won',label:'Result',cls:'num',fmt:(x,w)=>el('span',{class:w.result==='W'?'pos':(w.result==='L'?'neg':'')}, num(x)+'–'+num(w.lost))},
+        {k:'exp',label:'Expected',cls:'num',fmt:x=>f1(x)},
+        {k:'delta',label:'Luck',cls:'num',fmt:x=>tone(x,sg1(x))},
       ], r.weeks.map(w=>Object.assign({delta:w.won-w.exp}, w)), {sort:'date',dir:1}));
-      d.append(el('div',{class:'muted',style:'font-size:11px;padding-top:4px'},
-        'Own form = scratch series minus this team’s season average; Opp form = the same for the opponent that night (green = they bowled below their norm). '
-        +'Weak weeks won: '+r.weakWins+' of '+r.weakN+'.'));
+      d.append(el('div',{class:'cap'},
+        '“Vs usual” is pins above or below that team’s season average for the 3-game series, without handicap. For opponents, green means they bowled below their usual. '
+        +'This team won '+r.weakWins+' of its '+r.weakN+' off weeks.'));
       return d;
     }}));
     v.append(p);
@@ -1363,9 +1400,14 @@
     function draw(){
       host.innerHTML=''; sel.hidden = mode!=='bowlers';
       if(mode==='bowlers'){
-        host.append(el('div',{class:'muted gapnote'},
-          '200+ / 250+ = share of games at or over that score. 600+ = share of full 3-game weeks. Pts share = individual points earned ÷ the 5 available per week. '
-          +'Seat margin = handicap pins per game over the bowler on the other side (blind opponents left out). CV = scoring spread ÷ average — lower is steadier. Blind fills excluded.'));
+        host.append(explain('How often each bowler puts up big scores, and how many points they bring in. Blind scores are left out.',
+          [['Gm','Games bowled.'],
+           ['200+ / 250+','Percent of games at or above that score.'],
+           ['600+ ser','Percent of weeks with a 3-game total of 600 or more.'],
+           ['Spread %','How much scores bounce around compared with the average. Lower means steadier.'],
+           ['Pts won %','Share of the 5 individual points on offer each week that the bowler earned.'],
+           ['Pts/wk','Individual points earned per week.'],
+           ['Vs opponent /gm','Pins per game ahead of (or behind) the bowler in the same lineup spot, with handicap.']]));
         host.append(table([
           {k:'name',label:'Bowler'},{k:'team',label:'Team',cls:'hide-sm'},
           {k:'n',label:'Gm',cls:'num'},
@@ -1373,16 +1415,22 @@
           {k:'r200',label:'200+',cls:'num',fmt:x=>pc(x,0)},
           {k:'r250',label:'250+',cls:'num',fmt:x=>pc(x,0)},
           {k:'r600',label:'600+ ser',cls:'num',fmt:x=>pc(x,0)},
-          {k:'cv',label:'CV',cls:'num',def:1,fmt:x=>x==null?'—':(x*100).toFixed(1)+'%'},
-          {k:'share',label:'Pts share',cls:'num',fmt:x=>pc(x,0)},
+          {k:'cv',label:'Spread %',cls:'num',def:1,fmt:x=>x==null?'—':(x*100).toFixed(1)+'%'},
+          {k:'share',label:'Pts won %',cls:'num',fmt:x=>pc(x,0)},
           {k:'ppw',label:'Pts/wk',cls:'num',fmt:f1},
-          {k:'diff',label:'Seat margin /gm',cls:'num',fmt:x=>x==null?'—':tone(x,sg1(x))},
+          {k:'diff',label:'Vs opponent /gm',cls:'num',fmt:x=>x==null?'—':tone(x,sg1(x))},
         ], bowlerRates().filter(b=>b.n>=minG), {sort:'avg', rank:true}));
       } else {
-        host.append(el('div',{class:'muted gapnote'},
-          'Game % / Series % = share of the 3 team games / the team series won (ties count half). Margin = handicap pins per game over the opponent. '
-          +'Team pts share = team-contest points earned ÷ 15 available; Indiv share = individual points ÷ 25. 200+/wk = games of 200 or better per week (all five bowlers). '
-          +'Close = matchups decided by 4 points or fewer.'));
+        host.append(explain('How each team earns its points.',
+          [['Pts %','Share of all available points won.'],
+           ['Game % / Series %','Share of single team games, and of 3-game series, won. A tie counts as half.'],
+           ['Margin /gm','Pins per game ahead of (or behind) opponents, with handicap.'],
+           ['Avg','Average game, without handicap.'],
+           ['200+ /wk','Games of 200 or better per week, all five bowlers combined.'],
+           ['Team pts %','Share of the 15 team points won.'],
+           ['Bowler pts %','Share of the 25 individual points won.'],
+           ['Std dev','How much the weekly series swings. Lower means steadier.'],
+           ['Close','Wins and losses in matchups decided by 4 points or fewer.']]));
         host.append(table([
           {k:'team',label:'Team'},
           {k:'pct',label:'Pts %',cls:'num',fmt:x=>pc(x)},
@@ -1391,9 +1439,9 @@
           {k:'margin',label:'Margin /gm',cls:'num',fmt:x=>tone(x,sg1(x))},
           {k:'avg',label:'Avg',cls:'num',fmt:f1},
           {k:'per200',label:'200+ /wk',cls:'num',fmt:f1},
-          {k:'tshare',label:'Team pts share',cls:'num hide-sm',fmt:x=>pc(x,0)},
-          {k:'ishare',label:'Indiv share',cls:'num hide-sm',fmt:x=>pc(x,0)},
-          {k:'sdSer',label:'Series σ',cls:'num hide-sm',def:1,fmt:x=>x==null?'—':Math.round(x)},
+          {k:'tshare',label:'Team pts %',cls:'num hide-sm',fmt:x=>pc(x,0)},
+          {k:'ishare',label:'Bowler pts %',cls:'num hide-sm',fmt:x=>pc(x,0)},
+          {k:'sdSer',label:'Std dev',cls:'num hide-sm',def:1,fmt:x=>x==null?'—':Math.round(x)},
           {k:'closePct',label:'Close',cls:'num',fmt:(x,r)=> r.closeN? `${r.closeW}-${r.closeN-r.closeW}` : '—'},
         ], teamRates(), {sort:'pct', rank:true}));
       }
@@ -1431,13 +1479,17 @@
 
   function consistencyPanel(v){
     const p = el('div',{class:'panel'}); p.append(el('h2',{},'Consistency & Variance'));
-    p.append(el('div',{class:'muted gapnote'},
-      'σ (standard deviation) is the typical swing from a bowler’s own average, and variance is just σ squared, so it adds nothing new. σ also treats a great game and a terrible one the same and is dragged around by single outliers, '
-      +'so the table adds other angles. All figures are measured against that bowler’s average for the same season. '
-      +'CV = σ ÷ average (fair across different skill levels). MAD = the typical miss (median absolute deviation), steadier than σ when there are outliers. '
-      +'Floor / ceiling = a bad game (10th percentile) and a good game (90th) relative to average. Blow-ups = games 40+ pins under average; hot games = 40+ over. '
-      +'Swing = average pin change from one game to the next in a night. Night σ = how much the nightly average moves from week to week (lane conditions, form), '
-      +'Within-night σ = how much the three games differ inside a night; a bowler with a high Night σ but low Within-night σ is streaky by the week rather than the game.'));
+    p.append(explain(
+      'How steady or streaky each bowler is. Lower numbers mean steadier. Start with “Std dev (game)”: roughly how many pins a typical game lands above or below that bowler’s average for the season.',
+      [['Std dev (game / series)','Typical distance from their own average, for one game or for a 3-game series.'],
+       ['Spread %','Std dev as a percent of average, so a 140 bowler and a 220 bowler can be compared fairly.'],
+       ['Typical miss','The middle distance from average. One freak game barely moves it.'],
+       ['Bad game','Only 1 game in 10 is worse than this many pins from average.'],
+       ['Good game','Only 1 game in 10 is better than this many pins from average.'],
+       ['Blow-ups / Hot games','Percent of games 40 or more pins under, or over, average.'],
+       ['Game-to-game','Average change in pins from one game to the next on the same night.'],
+       ['Week-to-week','How much the nightly average moves between weeks. High means good weeks and bad weeks.'],
+       ['Within a night','How much the three games differ on the same night. High means up and down from game to game.']]));
     let scope = 'this', minG = D.past ? 30 : 12;
     const mkIn = ph => el('input',{type:'number', min:'0', step:'1', placeholder:ph, style:'width:72px'});
     const sc = mkSelect([{label:'This season', value:'this'},{label:'All seasons combined', value:'all'}]);
@@ -1446,7 +1498,7 @@
     const gMin = mkIn('min'), gMax = mkIn('max'), sMin = mkIn('min'), sMax = mkIn('max');
     const reset = el('button',{class:'wkbtn'}, 'Clear filters');
     p.append(el('div',{class:'toolbar'}, sc, mg),
-      el('div',{class:'toolbar'}, el('span',{class:'muted'}, 'σ per game'), gMin, '–', gMax, el('span',{class:'muted',style:'margin-left:8px'}, 'σ per series'), sMin, '–', sMax, reset));
+      el('div',{class:'toolbar'}, el('span',{class:'muted'}, 'Std dev per game'), gMin, '–', gMax, el('span',{class:'muted',style:'margin-left:8px'}, 'per series'), sMin, '–', sMax, reset));
     const host = el('div'); p.append(host);
     const rowsFor = ()=>{
       const out = [];
@@ -1465,17 +1517,17 @@
         {k:'name',label:'Bowler'},{k:'team',label:'Team',cls:'hide-sm'},
         {k:'n',label:'Gm',cls:'num'},
         {k:'avg',label:'Avg',cls:'num',fmt:f1},
-        {k:'sdGame',label:'σ game',cls:'num',def:1,fmt:f1},
-        {k:'sdSer',label:'σ series',cls:'num',def:1,fmt:f1},
-        {k:'cv',label:'CV',cls:'num',def:1,fmt:x=>x==null?'—':(x*100).toFixed(1)+'%'},
-        {k:'mad',label:'MAD',cls:'num',def:1,fmt:f1},
-        {k:'floor',label:'Floor',cls:'num',fmt:x=>x==null?'—':tone(x,r0(x))},
-        {k:'ceil',label:'Ceiling',cls:'num',fmt:x=>x==null?'—':tone(x,'+'+r0(x))},
+        {k:'sdGame',label:'Std dev (game)',cls:'num',def:1,fmt:f1},
+        {k:'sdSer',label:'Std dev (series)',cls:'num',def:1,fmt:f1},
+        {k:'cv',label:'Spread %',cls:'num',def:1,fmt:x=>x==null?'—':(x*100).toFixed(1)+'%'},
+        {k:'mad',label:'Typical miss',cls:'num',def:1,fmt:f1},
+        {k:'floor',label:'Bad game',cls:'num',fmt:x=>x==null?'—':tone(x,r0(x))},
+        {k:'ceil',label:'Good game',cls:'num',fmt:x=>x==null?'—':tone(x,'+'+r0(x))},
         {k:'bad',label:'Blow-ups',cls:'num',def:1,fmt:x=>pc(x,0)},
         {k:'hot',label:'Hot games',cls:'num',fmt:x=>pc(x,0)},
-        {k:'swing',label:'Swing',cls:'num',def:1,fmt:f1},
-        {k:'nightSd',label:'Night σ',cls:'num',def:1,fmt:f1},
-        {k:'withinSd',label:'Within-night σ',cls:'num',def:1,fmt:f1},
+        {k:'swing',label:'Game-to-game',cls:'num',def:1,fmt:f1},
+        {k:'nightSd',label:'Week-to-week',cls:'num',def:1,fmt:f1},
+        {k:'withinSd',label:'Within a night',cls:'num',def:1,fmt:f1},
       ], rows, {sort:'sdGame', dir:1, rank:true}));
     };
     sc.onchange = ()=>{ scope = sc.value; draw(); }; mg.onchange = ()=>{ minG = +mg.value; draw(); };
@@ -1491,11 +1543,14 @@
   function seasonsPanel(v){
     const PP = people();
     const p = el('div',{class:'panel'}); p.append(el('h2',{},'Bowler Seasons & Trends'));
-    p.append(el('div',{class:'muted gapnote'},
-      'Every full week’s series for one bowler, one line per season, laid on a shared August-to-May calendar so a recurring dip shows up in the same place each year. '
-      +'“vs season average” subtracts that bowler’s own average for the season, so seasons at different levels line up. The heavy bars are the month averages across the seasons shown; '
-      +'the table gives each month’s average deviation with its margin of error, and the summary tests October–November against the rest of the year. '
-      +'Use the season buttons to hide a season (double-click one to show only it); everything below the chart follows what is shown. A handful of weeks per month is a small sample: treat a dip as a lead, not a proof.'));
+    p.append(explain(
+      'Pick a bowler to see their 3-game series every week, one line per season, lined up August to May. A slump that comes back at the same time each year will show up here.',
+      [['vs season average','Each week compared with that season’s average, so strong and weak seasons line up. Zero is a normal week.'],
+       ['Raw series','The actual 3-game totals.'],
+       ['Thick grey bars','The average for each month across the seasons shown.'],
+       ['Season buttons','Click to hide or show a season. Double-click to show only that one.'],
+       ['Could be off by','A month has only a few weeks, so the true figure could be this much higher or lower. Treat a dip as a hint, not proof.']],
+      'How to read this'));
     const sel = mkSelect(PP.list.map(x=>({label:x.name+'  ('+x.team+')', value:x.key})));
     const fav = CUR.meta.favoriteBowler ? PP.list.find(x=>x.name===CUR.meta.favoriteBowler) : null;
     if(fav) sel.value = fav.key;
@@ -1544,9 +1599,9 @@
       const a = pts.filter(q=>q.month===2||q.month===3).map(q=>q.dev), b = pts.filter(q=>q.month!==2&&q.month!==3).map(q=>q.dev);
       if(a.length>=3 && b.length>=3){
         const diff = mean(a)-mean(b), se = Math.sqrt(sd(a)*sd(a)/a.length + sd(b)*sd(b)/b.length), t = diff/se;
-        const verdict = Math.abs(t)>=2 ? (diff<0 ? 'a likely real dip' : 'a likely real bump') : (Math.abs(t)>=1 ? 'suggestive, but could be chance' : 'within normal week-to-week noise');
-        host.append(el('div',{class:'summary'}, `October–November: ${tone(diff, sg1(diff)).textContent} pins per 3-game series vs the rest of the year`,
-          el('br'), el('span',{class:'muted'}, `${a.length} weeks vs ${b.length}  ·  margin of error ±${(1.96*se).toFixed(0)}  ·  ${verdict}`)));
+        const verdict = Math.abs(t)>=2 ? (diff<0 ? 'this looks like a real dip' : 'this looks like a real boost') : (Math.abs(t)>=1 ? 'it may be real, but could easily be chance' : 'no real difference, just normal ups and downs');
+        host.append(el('div',{class:'sum-title'}, `October–November: ${Math.abs(diff).toFixed(1)} pins ${diff<0?'lower':'higher'} per series than the rest of the year`),
+          el('div',{class:'cap'}, `Verdict: ${verdict}. Based on ${a.length} Oct–Nov weeks against ${b.length} other weeks; the true gap could be ${(1.96*se).toFixed(0)} pins more or less.`));
       }
 
       // chart on a calendar axis
@@ -1589,7 +1644,7 @@
         {k:'weeks',label:'Weeks',cls:'num'},
         {k:'raw',label:'Avg series',cls:'num',fmt:f1},
         {k:'dev',label:'vs season avg',cls:'num',fmt:x=>tone(x,sg1(x))},
-        {k:'moe',label:'± margin',cls:'num',fmt:x=>x==null?'—':'±'+x.toFixed(0)},
+        {k:'moe',label:'Could be off by',cls:'num',fmt:x=>x==null?'—':'±'+x.toFixed(0)},
       ].concat(seasonsList.map(si=>({k:'s'+si, label:bySeason[si][0].season, cls:'num hide-sm', fmt:x=>x==null?'—':tone(x,sg1(x))}))), trows, {sort:'mi', dir:1}));
     };
     sel.onchange = draw; draw(); v.append(p);
@@ -1601,8 +1656,8 @@
     host.append(el('h3',{style:'margin:16px 12px 2px'},'Points won / lost by week'));
     if(!rs.length){ host.append(el('div',{class:'muted',style:'padding:6px 14px'},'no matchups yet')); return; }
     const per = D.meta.pointsPerWeek || 40, won = sum(rs.map(r=>r.won)), lost = sum(rs.map(r=>r.lost));
-    host.append(el('div',{class:'summary'}, `${num(won)} won – ${num(lost)} lost`, '   ·   ', `${f1(won/rs.length)} per week`,
-      '   ·   ', `best ${num(Math.max(...rs.map(r=>r.won)))}, worst ${num(Math.min(...rs.map(r=>r.won)))}`));
+    host.append(facts([['Points won', num(won)], ['Points lost', num(lost)], ['Won per week', f1(won/rs.length)],
+      ['Best week', num(Math.max(...rs.map(r=>r.won)))], ['Worst week', num(Math.min(...rs.map(r=>r.won)))]]));
     const n = rs.length, W = Math.max(520, n*34+30), H = 170, pad = 12, top = 18, base = H-22, bw = (W-2*pad)/n, gap = Math.min(8, bw*0.2);
     let svg = ''; const hOf = x => x/per*(base-top);
     rs.forEach((r,i)=>{
@@ -1614,7 +1669,7 @@
     });
     svg += `<line x1="${pad}" x2="${W-pad}" y1="${(base-hOf(per/2)).toFixed(1)}" y2="${(base-hOf(per/2)).toFixed(1)}" style="stroke:var(--ink)" stroke-dasharray="4 3" opacity="0.5"/>`;
     host.append(svgWrap(W, H, svg));
-    host.append(el('div',{class:'muted',style:'padding:0 14px 6px;font-size:11px'},'Green = points won, red = points lost (out of '+per+'); dashed line = 20, an even split.'));
+    host.append(el('div',{class:'cap'},'Green = points won, red = points lost, out of '+per+' a week. The dashed line is '+(per/2)+', an even split.'));
     host.append(table([
       {k:'date',label:'Week',def:1,fmt:(x,r)=> (r.weekNum?'Wk '+r.weekNum+' · ':'')+x.slice(5)},
       {k:'opp',label:'Opponent'},
@@ -1632,16 +1687,15 @@
     if(!PS.dates.length){ host.append(el('div',{class:'muted',style:'padding:6px 14px'},'no weeks yet')); return; }
     const mine = PS.ranks[teamId]; if(!mine) return;
     const last = mine[mine.length-1], best = Math.min(...mine), worst = Math.max(...mine);
-    host.append(el('div',{class:'summary'}, `#${last} now`, '   ·   ', `best #${best}, low #${worst}`,
-      '   ·   ', `${PS.pts[teamId][mine.length-1]} points`));
+    host.append(facts([['Place now', '#'+last], ['Highest', '#'+best], ['Lowest', '#'+worst], ['Points', num(PS.pts[teamId][mine.length-1])]]));
     const lines = [];
     E.teamIds.filter(id=>id!==teamId).forEach(id=> lines.push({ ranks:PS.ranks[id], color:'var(--muted)', width:1, op:0.22 }));
     const favId = fav ? E.teamIds.find(id=>E.names[id]===fav) : null;
     if(favId && favId!==teamId) lines.push({ ranks:PS.ranks[favId], pts:PS.pts[favId], label:fav, color:'var(--bad)', width:2, op:0.9, dash:'5 3' });
     lines.push({ ranks:mine, pts:PS.pts[teamId], label:E.names[teamId], color:'var(--accent)', width:3, op:1 });
     host.append(stepChart(PS.dates, lines, n));
-    host.append(el('div',{class:'muted',style:'padding:0 14px 6px;font-size:11px'},
-      'Standing after each week by total points won (ties share a place). Blue = this team'+(favId&&favId!==teamId?`, dashed red = ${fav}`:'')+', grey = everyone else. Hover a dot for the points.'));
+    host.append(el('div',{class:'cap'},
+      'League place after each week, by total points (higher on the chart is better). Blue = this team'+(favId&&favId!==teamId?`, dashed red = ${fav}`:'')+', grey = everyone else. Tap or hover a dot for the points.'));
   }
 
   function clutchBlock(host, teamId){
@@ -1673,14 +1727,17 @@
       t.led++; if(c.close) t.closeLed++; t.over.push(st.over/(c.series?3:1));
     }));
     const rows = Object.values(tally).map(t=>({ name:t.name, led:t.led, closeLed:t.closeLed, over:mean(t.over) }));
-    host.append(el('div',{class:'muted',style:'padding:2px 14px 6px;font-size:12px'},
-      `Of ${wonN} team games/series won this season, ${closeN} were close (inside ${CLOSE_GAME} handicap pins for a game, ${CLOSE_SERIES} for the series). `
-      +`The “carrier” of a contest is the bowler who beat their own average by the most pins in it.`));
+    host.append(explain(
+      `Who came through in the team games and series this team won. The “carrier” is whoever beat their own average by the most pins. ${closeN} of ${wonN} wins were close.`,
+      [['Close','Won by '+CLOSE_GAME+' handicap pins or fewer in a game, or '+CLOSE_SERIES+' or fewer in the series.'],
+       ['Close wins led','Close wins where this bowler was the carrier.'],
+       ['All wins led','All wins where this bowler was the carrier.'],
+       ['Pins above own avg /gm','How far above their average they bowled, per game, in the wins they carried.']]));
     host.append(table([
       {k:'name',label:'Bowler'},
       {k:'closeLed',label:'Close wins led',cls:'num'},
       {k:'led',label:'All wins led',cls:'num'},
-      {k:'over',label:'Avg pins over avg /gm',cls:'num',fmt:x=>tone(x,sg1(x))},
+      {k:'over',label:'Pins above own avg /gm',cls:'num',fmt:x=>tone(x,sg1(x))},
     ], rows, {sort:'closeLed'}));
     // the close matchups themselves
     const closeM = rs.filter(r=>Math.abs(r.won-r.lost)<=CLUTCH_MARGIN);
@@ -1873,13 +1930,10 @@
 
   function viewAsk(v){
     const p = el('div',{class:'panel'}); p.append(el('h2',{},'Ask Claude'));
-    const descBase = 'Ask anything the tables don’t cover — “how did I do against The Money Team over the years?”, “which lane pair do my teammates bowl best on?”, '
-      +'“who has the biggest late-season improvement?”. Claude writes small queries over all '+askData().length+' seasons of data and shows the numbers behind its answer. ';
-    const descSite = descBase+'This page can’t ask Claude by itself (and has no pay-per-use option). Ask in the Claude version of this app, which uses your own Claude account, '
-      +'or copy a ready-made prompt and the data file into a claude.ai chat (below).';
-    const descSample = descBase+'Questions use your own Claude account and count toward your Claude usage; Claude asks you to allow it the first time. '
-      +'Answers can take a minute when it has to look several things up.';
-    const desc = el('div',{class:'muted gapnote'}, descSite); p.append(desc);
+    const descBase = 'Ask anything the tables don’t answer. Claude searches all '+askData().length+' seasons and shows the numbers behind its answer. ';
+    const descSite = descBase+'This website can’t ask Claude directly, and never charges per question. Open the Claude version of the app, or copy a ready-made question into claude.ai below.';
+    const descSample = descBase+'Questions use your own Claude account’s normal usage, and you’ll be asked to allow it the first time. Some answers take a minute.';
+    const desc = el('div',{class:'explain'}, descSite); p.append(desc);
     const artLink = el('a',{href:ASK_ARTIFACT_URL, target:'_blank', rel:'noopener', class:'wkbtn', style:'text-decoration:none'}, 'Open the Claude version (opens for the owner only)');
     const artRow = el('div',{class:'toolbar'}, artLink); p.append(artRow);
 
@@ -1915,8 +1969,7 @@
 
     // outside the Claude artifact: take the question to claude.ai instead (free with a Claude account)
     const p2 = el('div',{class:'panel'}); p2.append(el('h2',{},'Ask in claude.ai instead'));
-    p2.append(el('div',{class:'muted gapnote'},
-      'Download the data file, then paste the prompt into a new claude.ai chat and attach the file — you’ll get the same kind of answer, using your Claude account’s normal usage.'));
+    p2.append(explain('Download the data file, copy the prompt, then paste it into a new claude.ai chat with the file attached.'));
     const fb = el('div',{class:'toolbar'});
     const cp = el('button',{class:'wkbtn'}, 'Copy prompt (uses the question above)');
     cp.onclick = async ()=>{
@@ -1978,8 +2031,8 @@
     cols.push(
       {k:'value',label:'Series',cls:'num',fmt:(x,r)=> r.full? num(x) : el('span',{class:'muted'}, num(x)+' ('+r.games+'g)')},
       {k:'perGame',label:'/gm',cls:'num hide-sm'},
-      {k:'vsToDate',label:'vs form',cls:'num',fmt:d=> d==null?'—': el('span',{class:d>0?'pos':(d<0?'neg':'')}, signed(d))},
-      {k:'vsSeason',label:'vs season',cls:'num',fmt:d=> d==null?'—': el('span',{class:d>0?'pos':(d<0?'neg':'')}, signed(d))},
+      {k:'vsToDate',label:'vs running avg',cls:'num',fmt:d=> d==null?'—': el('span',{class:d>0?'pos':(d<0?'neg':'')}, signed(d))},
+      {k:'vsSeason',label:'vs season avg',cls:'num',fmt:d=> d==null?'—': el('span',{class:d>0?'pos':(d<0?'neg':'')}, signed(d))},
       {k:'rank',label:'Week rank',cls:'num',fmt:(x,r)=> x? x+' / '+r.field : '—'},
     );
     return table(cols, weeks, {sort:'date',dir:1});
@@ -2060,27 +2113,28 @@
       const weeks = A(t.weeks);
       host.append(el('h3',{style:'margin:14px 12px 2px'},'Series by week'));
       if(!weeks.length){ host.append(el('div',{class:'muted',style:'padding:6px 14px'},'no weeks bowled yet')); return; }
-      const parts = [`season avg ${num(t.seasonAvg)}`];
-      if(t.best)  parts.push(`best ${t.best.date.slice(5)} ${signed(t.best.vsSeason)}`);
-      if(t.worst && (!t.best || t.worst.date!==t.best.date)) parts.push(`worst ${t.worst.date.slice(5)} ${signed(t.worst.vsSeason)}`);
-      if(t.stdev!=null) parts.push(`consistency σ ${t.stdev}`);
-      host.append(el('div',{class:'summary'}, parts.join('   ·   ')));
+      host.append(facts([
+        ['Season average', num(t.seasonAvg), 'per series'],
+        t.best ? ['Best week', signed(t.best.vsSeason), 'vs average, on '+t.best.date.slice(5)] : null,
+        t.worst && (!t.best || t.worst.date!==t.best.date) ? ['Worst week', signed(t.worst.vsSeason), 'vs average, on '+t.worst.date.slice(5)] : null,
+        t.stdev!=null ? ['Typical swing', '±'+t.stdev, 'std dev: lower is steadier'] : null]));
       host.append(trendChart(weeks, t.seasonAvg));
-      host.append(el('div',{class:'muted',style:'padding:0 14px 6px;font-size:11px'},
-        'Green above the season average, red below. Blue line = running average (“form”). Faint = partial weeks.'));
+      host.append(el('div',{class:'cap'},
+        'Green bars beat the season average, red bars fell short. The blue line is the running average up to that week. Faded bars are weeks with missed games.'));
       host.append(trendTable(weeks));
     }
 
     function paceBlock(host, pace, isTeam, teamId){
       if(!pace || !A(pace.rows).length) return;
       host.append(el('h3',{style:'margin:16px 12px 2px'}, isTeam?'Points pace':'Your points pace'));
-      const bits = [`${signed(pace.currentVsEven)} vs the even line`];
-      if(isTeam && pace.projectedTotal!=null)
-        bits.push(`projected ${num(pace.projectedTotal)} over ${pace.seasonWeeks} weeks` + (projRank[teamId]?` — would rank ${projRank[teamId]} / ${NT}`:''));
-      host.append(el('div',{class:'summary'}, bits.join('   ·   ')));
+      const proj = isTeam && pace.projectedTotal!=null;
+      host.append(facts([
+        [pace.currentVsEven<0?'Behind an even split':'Ahead of an even split', signed(pace.currentVsEven), 'points'],
+        proj ? ['Season projection', num(pace.projectedTotal), `points over ${pace.seasonWeeks} weeks`] : null,
+        proj && projRank[teamId] ? ['Projected place', '#'+projRank[teamId], 'of '+NT+' teams'] : null]));
       host.append(lineChart(A(pace.rows), {key:'cum',label:'points'}, {key:'even',label:'even'}));
-      host.append(el('div',{class:'muted',style:'padding:0 14px 6px;font-size:11px'},
-        'Solid = cumulative points. Dashed = the even line ('+(isTeam?(D.meta.pointsPerWeek/2):2.5)+'/week).'));
+      host.append(el('div',{class:'cap'},
+        'Solid line = points so far. Dashed line = winning exactly half ('+(isTeam?(D.meta.pointsPerWeek/2):2.5)+' a week).'));
     }
 
     function cardsFor(host, an, isTeam){
@@ -2093,7 +2147,7 @@
         const pw = A(D.analysis.positionRoundWeeks).join(', ');
         g.append(stat('Position rounds vs regular',
           kv([['', el('b',{},'Position'), el('b',{},'Regular')], ...rows]),
-          el('div',{class:'muted',style:'font-size:11px;margin-top:4px'},
+          el('div',{class:'cardnote'},
             `${pr.posWeeks} position / ${pr.regWeeks} regular weeks bowled` + (pw?` · position weeks: ${pw}`:''))));
       }
       // anchor (team only)
@@ -2104,7 +2158,7 @@
           el('span',{class:'barbg',style:'flex:1'}, el('i',{style:`width:${Math.round((a.avgPts||0)/mx*100)}%`})),
           el('span',{class:'av'}, a.avgPts==null?'—':a.avgPts)));
         g.append(stat('Points by lineup position',
-          ...rows, el('div',{class:'muted',style:'font-size:11px;margin-top:4px'},'avg individual points earned per week, this season')));
+          ...rows, el('div',{class:'cardnote'},'Average individual points per week from each lineup spot this season.')));
       }
       // handicap trend
       if(an.handicap){
@@ -2112,12 +2166,12 @@
         g.append(stat('Handicap trend',
           el('div',{}, (h.first==null?'—':h.first)+' → '+(h.last==null?'—':h.last)+'  ', delta(h.delta)),
           el('div',{style:'margin-top:4px'}, spark(h.byWeek,'hdcp')),
-          el('div',{class:'muted',style:'font-size:11px;margin-top:4px'}, h.delta<0?'handicap falling — average rising':(h.delta>0?'handicap rising — average slipping':'flat'))));
+          el('div',{class:'cardnote'}, h.delta<0?'handicap falling — average rising':(h.delta>0?'handicap rising — average slipping':'flat'))));
       }
       // clutch (team only)
       if(isTeam && an.clutch){
         const c = an.clutch;
-        const body = [el('div',{}, `${c.wins}–${c.losses} in matchups decided by ≤ 4 points`)];
+        const body = [el('div',{}, `${c.wins}–${c.losses} in matchups decided by 4 points or fewer`)];
         A(c.list).forEach(x=> body.push(el('div',{class:'muted',style:'font-size:12px'},
           `${x.date.slice(5)} vs ${x.opp} — ${x.won?'won':'lost'} by ${Math.abs(x.margin)}`)));
         if(!A(c.list).length) body.push(el('div',{class:'muted',style:'font-size:11px'},'no close matchups yet'));
@@ -2130,13 +2184,13 @@
         if(h.h1Pts!=null || h.h2Pts!=null) rows.unshift(['Avg points', h.h1Pts, h.h2Pts]);
         g.append(stat('Season halves',
           kv([['', el('b',{},'1st half'), el('b',{},'2nd half')], ...rows]),
-          el('div',{class:'muted',style:'font-size:11px;margin-top:4px'}, `weeks 1–${D.analysis.halfWeek} vs ${D.analysis.halfWeek+1}–${D.analysis.seasonWeeks}`)));
+          el('div',{class:'cardnote'}, `weeks 1–${D.analysis.halfWeek} vs ${D.analysis.halfWeek+1}–${D.analysis.seasonWeeks}`)));
       }
       // streaks
       if(an.streaks){
         const s = an.streaks, body=[];
-        body.push(el('div',{}, `Above season avg series — longest ${s.aboveSeason.longest}, current ${s.aboveSeason.current}`));
-        if(s.matchupWins) body.push(el('div',{}, `Matchup wins — longest ${s.matchupWins.longest}, current ${s.matchupWins.current}`));
+        body.push(el('div',{}, `Weeks in a row above season average: ${s.aboveSeason.current} now, ${s.aboveSeason.longest} at best`));
+        if(s.matchupWins) body.push(el('div',{}, `Matchup wins in a row: ${s.matchupWins.current} now, ${s.matchupWins.longest} at best`));
         g.append(stat('Streaks', ...body));
       }
       host.append(g);
